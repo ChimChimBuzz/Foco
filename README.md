@@ -1,6 +1,6 @@
 # Foco · un momento a la vez
 
-Foco es un temporizador Pomodoro minimalista de escritorio para Windows, construido con Electron. Esta versión parte del código original de Foco 1.0.0 y añade un selector de idioma, traducciones y una página de presentación.
+Foco es un temporizador Pomodoro minimalista de escritorio para Windows, construido con Electron. 
 
 ## Características
 
