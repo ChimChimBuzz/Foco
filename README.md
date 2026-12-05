@@ -38,8 +38,3 @@ La aplicación almacena plan, ajustes, plantillas e historial localmente en el p
 - `assets/`: iconos de la aplicación.
 - `docs/`: landing estática para GitHub Pages, con sus imágenes y estilos.
 - `package.json`, `package-lock.json`, `afterPack.js`: dependencias y compilación.
-
-
-## Licencia
-
-El `package.json` original declara MIT. Comprueba que tienes los derechos necesarios sobre el código, los recursos y las dependencias antes de distribuirlos y añade el aviso de licencia y autoría que corresponda.
