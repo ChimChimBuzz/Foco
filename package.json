@@ -1,0 +1,52 @@
+{
+  "name": "foco-pomodoro",
+  "productName": "Foco",
+  "version": "1.1.0",
+  "description": "Pomodoro minimalista",
+  "main": "main.js",
+  "author": "Foco",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "com.foco.pomodoro",
+    "productName": "Foco",
+    "artifactName": "Foco-Pomodoro-${version}.exe",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "i18n.js",
+      "assets/icon.png",
+      "assets/icon.ico"
+    ],
+    "afterPack": "./afterPack.js",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "requestExecutionLevel": "user",
+      "unicode": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3"
+  }
+}

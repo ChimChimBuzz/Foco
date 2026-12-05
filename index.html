@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:;">
+<title>Foco</title>
+<style>
+:root{
+  --accent:#e85d4a; --brk:#5aa786; --ph:var(--accent);
+  --bg:#111; --fg:#eaeaea; --muted:#8b8b8b; --faint:#3a3a3a; --line:#222; --card:#171717; --hover:#1d1d1d;
+  --ring:min(74vw, 52vh);
+  --clock:clamp(44px, 19vmin, 120px);
+  --clockFont:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+  --ui:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+body.light{--bg:#f6f5f2;--fg:#1c1c1c;--muted:#7b7b7b;--faint:#cdcbc6;--line:#e5e3de;--card:#fff;--hover:#eeece8}
+body.black{--bg:#000;--fg:#e6e6e6;--muted:#7a7a7a;--faint:#2c2c2c;--line:#161616;--card:#0b0b0b;--hover:#121212}
+body.size-s{--clock:clamp(36px,14vmin,84px);--ring:min(62vw,42vh)}
+body.size-l{--clock:clamp(54px,25vmin,170px);--ring:min(86vw,60vh)}
+body.font-mono{--clockFont:"Cascadia Mono","Consolas",ui-monospace,monospace}
+body.font-serif{--clockFont:"Georgia","Cambria",serif}
+body.phase-short, body.phase-long{--ph:var(--brk)}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font-family:var(--ui);font-size:13px;user-select:none;-webkit-font-smoothing:antialiased;transition:background .4s,color .4s}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+svg{display:block}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:var(--faint);border-radius:3px}::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- title bar ---------- */
+.titlebar{position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;justify-content:flex-end;-webkit-app-region:drag;z-index:50}
+.titlebar .brand{position:absolute;left:14px;font-size:11px;letter-spacing:.25em;color:var(--faint);text-transform:lowercase;transition:opacity .3s}
+.wbtn{-webkit-app-region:no-drag;width:40px;height:36px;display:grid;place-items:center;color:var(--muted);opacity:.45;transition:opacity .2s,background .2s,color .2s}
+.wbtn:hover{opacity:1;background:var(--hover);color:var(--fg)}
+.wbtn.close:hover{background:#c42b1c;color:#fff}
+
+/* ---------- main ---------- */
+#main{position:absolute;inset:36px 0 44px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,3vh,26px)}
+.phase{font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--muted);transition:color .4s}
+body.running .phase{color:var(--ph)}
+.clock-wrap{position:relative;display:grid;place-items:center}
+body.ring .clock-wrap{width:var(--ring);height:var(--ring)}
+.clock-wrap svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);display:none}
+body.ring .clock-wrap svg{display:block}
+.ring-bg{fill:none;stroke:var(--line);stroke-width:1.5}
+.ring-fg{fill:none;stroke:var(--ph);stroke-width:2;stroke-linecap:round;transition:stroke-dashoffset .35s linear,stroke .4s}
+#time{font-family:var(--clockFont);font-weight:200;font-size:var(--clock);letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1;cursor:default;transition:color .4s}
+body.font-mono #time{font-weight:300;letter-spacing:-.04em}
+body:not(.running) #time{color:var(--fg)}
+body.paused #time{opacity:.55}
+#task{max-width:82%;text-align:center;color:var(--muted);font-size:14px;min-height:20px;cursor:text;border-bottom:1px solid transparent;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .2s,color .2s}
+#task:hover{border-bottom-color:var(--faint)}
+#task.empty{font-style:italic;opacity:.6}
+#task.next::before{content:"Siguiente · ";opacity:.6}
+#taskEdit{display:none;width:70%;text-align:center;background:transparent;border:none;border-bottom:1px solid var(--ph);outline:none;font-size:14px;padding:2px 6px;color:var(--fg)}
+body.no-task #task, body.no-task #taskEdit{display:none!important}
+.controls{display:flex;align-items:center;gap:18px}
+.primary{min-width:132px;padding:11px 30px;border:1px solid var(--faint);border-radius:999px;letter-spacing:.14em;text-transform:uppercase;font-size:11px;color:var(--fg);transition:border-color .25s,background .25s,color .25s}
+.primary:hover{border-color:var(--ph);color:var(--ph)}
+body.running .primary{border-color:transparent;color:var(--muted)}
+body.running .primary:hover{border-color:var(--faint);color:var(--fg)}
+.ghost{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--muted);opacity:0;transition:opacity .25s,background .2s,color .2s}
+#main:hover .ghost,.ghost:focus-visible{opacity:.55}
+.ghost:hover{opacity:1!important;background:var(--hover);color:var(--fg)}
+.ghost.disabled{pointer-events:none;opacity:0!important}
+#dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:70%;min-height:6px}
+#dots i{width:5px;height:5px;border-radius:50%;background:var(--faint);transition:background .3s}
+#dots i.on{background:var(--ph)}
+#dots i.extra{background:var(--ph);opacity:.45}
+body.no-dots #dots{visibility:hidden}
+
+/* ---------- corner nav ---------- */
+.nav{position:fixed;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:4px;z-index:5}
+.nav button{width:36px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--muted);opacity:.32;transition:opacity .2s,background .2s}
+.nav button:hover{opacity:1;background:var(--hover)}
+body.zen.zen-hide .nav, body.zen.zen-hide .ghost, body.zen.zen-hide .wbtn, body.zen.zen-hide .brand, body.zen.zen-hide .primary{opacity:0!important;pointer-events:none}
+body.zen.zen-hide{cursor:none}
+
+/* ---------- drawer ---------- */
+#drawer{position:fixed;top:36px;left:0;right:0;bottom:0;background:var(--bg);z-index:20;transform:translateY(12px);opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;display:flex;flex-direction:column}
+body.drawer #drawer{opacity:1;transform:none;pointer-events:auto}
+.tabs{display:flex;align-items:center;gap:2px;padding:0 14px;border-bottom:1px solid var(--line)}
+.tab{padding:10px 10px 11px;color:var(--muted);font-size:12px;letter-spacing:.06em;border-bottom:1.5px solid transparent;margin-bottom:-1px}
+.tab:hover{color:var(--fg)}
+.tab.on{color:var(--fg);border-bottom-color:var(--accent)}
+.tabs .sp{flex:1}
+.tabs .x{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.tabs .x:hover{background:var(--hover);color:var(--fg)}
+.pane{flex:1;overflow-y:auto;padding:16px 18px 28px;display:none}
+.pane.on{display:block}
+h3{font-size:10.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}
+h3:first-child{margin-top:4px}
+.muted{color:var(--muted)}
+.small{font-size:11.5px}
+
+/* settings rows */
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);min-height:42px}
+.row .lbl{flex:1;min-width:0}
+.row .lbl small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.stepper{display:flex;align-items:center;gap:2px}
+.stepper button{width:24px;height:24px;border-radius:6px;color:var(--muted);font-size:15px;line-height:1}
+.stepper button:hover{background:var(--hover);color:var(--fg)}
+.stepper input{width:44px;text-align:center;background:transparent;border:none;outline:none;font-variant-numeric:tabular-nums;font-size:13px;-webkit-user-select:text}
+.stepper input::-webkit-inner-spin-button{-webkit-appearance:none}
+.stepper .u{color:var(--muted);font-size:11px;margin-left:2px;min-width:22px}
+.switch{width:32px;height:18px;border-radius:9px;background:var(--faint);position:relative;transition:background .2s;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--bg);transition:transform .2s}
+.switch.on{background:var(--accent)}
+.switch.on::after{transform:translateX(14px)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px;flex-wrap:wrap}
+.seg button{padding:4px 9px;border-radius:6px;font-size:11.5px;color:var(--muted)}
+.seg button:hover{color:var(--fg)}
+.seg button.on{background:var(--hover);color:var(--fg)}
+select.sel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px;outline:none;font-size:12px}
+input[type=range]{-webkit-appearance:none;width:130px;height:2px;background:var(--faint);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--fg);cursor:pointer}
+.swatches{display:flex;gap:6px;align-items:center}
+.sw{width:16px;height:16px;border-radius:50%;border:2px solid transparent;outline:1px solid transparent}
+.sw.on{outline-color:var(--fg);outline-offset:2px}
+.sw.custom{position:relative;overflow:hidden;background:conic-gradient(#e85d4a,#e8b84a,#5aa786,#4a8be8,#9b6ae8,#e85d4a)}
+.sw.custom input{position:absolute;inset:-6px;opacity:0;cursor:pointer}
+.btn{padding:6px 12px;border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--fg);background:var(--card);transition:border-color .2s}
+.btn:hover{border-color:var(--faint)}
+.btn.danger:hover{border-color:#c4473a;color:#e06a5d}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;align-items:center;padding:8px 0}
+kbd{font-family:var(--ui);font-size:11px;padding:2px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;color:var(--fg);justify-self:start}
+
+/* plan */
+.addrow{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 12px;background:var(--card)}
+.addrow input.t{flex:1;border:none;outline:none;background:transparent;padding:6px 0;-webkit-user-select:text;min-width:0}
+.addrow .stepper input{width:28px}
+.addrow .go{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--hover);color:var(--fg)}
+.addrow .go:hover{background:var(--accent);color:#fff}
+.summary{display:flex;justify-content:space-between;color:var(--muted);font-size:11.5px;margin:10px 2px 6px}
+#planList{list-style:none}
+.item{border-bottom:1px solid var(--line);position:relative}
+.item .line{display:flex;align-items:center;gap:6px;padding:7px 0;min-height:40px}
+.item.current .line::before{content:"";position:absolute;left:-10px;top:12px;width:2px;height:18px;border-radius:2px;background:var(--accent)}
+.handle{width:14px;color:var(--faint);cursor:grab;display:grid;place-items:center;opacity:0;transition:opacity .2s}
+.item:hover .handle{opacity:1}
+.check{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--faint);flex:none;display:grid;place-items:center;transition:all .2s}
+.check:hover{border-color:var(--accent)}
+.item.done .check{background:var(--accent);border-color:var(--accent)}
+.item.done .check::after{content:"";width:6px;height:3px;border-left:1.5px solid #fff;border-bottom:1.5px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+.idx{width:18px;text-align:right;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.item .tin{flex:1;min-width:0;border:none;outline:none;background:transparent;padding:4px 2px;-webkit-user-select:text;border-bottom:1px solid transparent}
+.item .tin:focus{border-bottom-color:var(--faint)}
+.item.done .tin{text-decoration:line-through;color:var(--muted)}
+.chip{font-size:11px;color:var(--muted);padding:2px 7px;border:1px solid var(--line);border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip.custom{color:var(--fg);border-color:var(--faint)}
+.more{width:26px;height:26px;border-radius:6px;color:var(--muted);display:grid;place-items:center;transition:transform .2s}
+.more:hover{background:var(--hover);color:var(--fg)}
+.item.open .more{transform:rotate(180deg)}
+.detail{display:none;padding:2px 0 12px 44px}
+.item.open .detail{display:block}
+.detail .row{border:none;padding:5px 0;min-height:34px}
+.detail textarea{width:100%;min-height:52px;resize:vertical;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;outline:none;-webkit-user-select:text;font-size:12.5px}
+.detail .btns{margin-top:8px}
+.item.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.item.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
+.item.dragging{opacity:.35}
+.empty-plan{color:var(--muted);text-align:center;padding:34px 10px;line-height:1.6;font-size:12.5px}
+.planfoot{margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.tplrow{display:flex;gap:6px;align-items:center}
+.tplrow input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;outline:none;-webkit-user-select:text;min-width:0}
+.tpl{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+.tpl .n{flex:1}
+.tpl .a{color:var(--muted);padding:3px 7px;border-radius:6px;font-size:11.5px}
+.tpl .a:hover{background:var(--hover);color:var(--fg)}
+
+/* stats */
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card .v{font-size:24px;font-weight:300;font-variant-numeric:tabular-nums}
+.card .k{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:2px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:110px;padding-top:10px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}
+.bar .b{width:100%;max-width:26px;border-radius:4px 4px 2px 2px;background:var(--faint);min-height:2px;transition:height .4s}
+.bar.today .b{background:var(--accent)}
+.bar .d{font-size:10px;color:var(--muted)}
+.bar .c{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.tl .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl .m{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl .del{color:var(--muted);opacity:0;width:18px}
+.tl:hover .del{opacity:.7}
+.tl .del:hover{opacity:1;color:var(--fg)}
+
+/* mini */
+#mini{display:none;position:fixed;inset:0;align-items:center;gap:10px;padding:0 10px 0 16px;-webkit-app-region:drag}
+body.mini #mini{display:flex}
+body.mini #main, body.mini .nav, body.mini .titlebar, body.mini #drawer{display:none}
+#mini .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}
+body.running #mini .dot{background:var(--ph)}
+#mini .mt{font-family:var(--clockFont);font-weight:300;font-size:30px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#mini .info{flex:1;min-width:0;display:flex;flex-direction:column}
+#mini .mtask{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini .mbar{height:2px;background:var(--line);border-radius:2px;margin-top:5px;overflow:hidden}
+#mini .mbar i{display:block;height:100%;background:var(--ph);width:0;transition:width .35s linear}
+#mini button{-webkit-app-region:no-drag;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
+#mini button:hover{background:var(--hover);color:var(--fg)}
+
+/* toast & modal */
+#toast{position:fixed;left:50%;bottom:52px;transform:translateX(-50%) translateY(8px);background:var(--card);border:1px solid var(--line);color:var(--fg);padding:8px 14px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:all .25s;z-index:80;max-width:86%;text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:90}
+#modal.on{display:flex}
+#modal .box{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(300px,86%)}
+#modal p{margin-bottom:16px;line-height:1.5}
+#modal .btns{justify-content:flex-end}
+</style>
+</head>
+<body class="ring">
+
+<header class="titlebar">
+  <span class="brand">foco</span>
+  <button class="wbtn" id="wMini" title="Modo mini (M)"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="5.5" width="6" height="5" rx="1"/><path d="M5 1.5h5.5V7"/></svg></button>
+  <button class="wbtn" id="wMin" title="Minimizar"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.1"/></svg></button>
+  <button class="wbtn close" id="wClose" title="Cerrar"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1"/></svg></button>
+</header>
+
+<main id="main">
+  <div class="phase" id="phase">Enfoque</div>
+  <div class="clock-wrap">
+    <svg viewBox="0 0 200 200"><circle class="ring-bg" cx="100" cy="100" r="97"/><circle class="ring-fg" id="ringFg" cx="100" cy="100" r="97"/></svg>
+    <div id="time" title="Doble clic: modo mini">25:00</div>
+  </div>
+  <div id="task" title="Clic para editar"></div>
+  <input id="taskEdit" spellcheck="false" placeholder="¿En qué vas a trabajar?">
+  <div class="controls">
+    <button class="ghost" id="bReset" title="Reiniciar (R)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4"/><path d="M2.5 2v3h3"/></svg></button>
+    <button class="primary" id="bMain">Iniciar</button>
+    <button class="ghost" id="bSkip" title="Terminar fase (N)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7 5-7 5z"/><path d="M13 3v10"/></svg></button>
+  </div>
+  <div id="dots"></div>
+</main>
+
+<nav class="nav">
+  <button data-open="plan" title="Plan de pomodoros (T)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M6 4h8M6 8h8M6 12h8"/><circle cx="2.5" cy="4" r=".6" fill="currentColor"/><circle cx="2.5" cy="8" r=".6" fill="currentColor"/><circle cx="2.5" cy="12" r=".6" fill="currentColor"/></svg></button>
+  <button data-open="stats" title="Estadísticas (E)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M3 13V8M8 13V3M13 13V6"/></svg></button>
+  <button data-open="settings" title="Ajustes (,)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/></svg></button>
+</nav>
+
+<aside id="drawer">
+  <div class="tabs">
+    <button class="tab" data-tab="plan">Plan</button>
+    <button class="tab" data-tab="stats">Estadísticas</button>
+    <button class="tab" data-tab="settings">Ajustes</button>
+    <span class="sp"></span>
+    <button class="x" id="dClose" title="Cerrar (Esc)"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1"/></svg></button>
+  </div>
+  <section class="pane" id="pane-plan"></section>
+  <section class="pane" id="pane-stats"></section>
+  <section class="pane" id="pane-settings"></section>
+</aside>
+
+<div id="mini">
+  <span class="dot"></span>
+  <span class="mt" id="mTime">25:00</span>
+  <div class="info"><span class="mtask" id="mTask"></span><span class="mbar"><i id="mBar"></i></span></div>
+  <button id="mPlay" title="Iniciar / Pausar"><svg id="mPlayIco" width="12" height="12" viewBox="0 0 12 12"><path d="M3 2l7 4-7 4z" fill="currentColor"/></svg></button>
+  <button id="mExpand" title="Salir del modo mini"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M7 1.5h3.5V5M5 10.5H1.5V7M10.5 1.5L7 5M1.5 10.5L5 7"/></svg></button>
+</div>
+
+<div id="toast"></div>
+<div id="modal"><div class="box"><p id="mText"></p><div class="btns"><button class="btn" id="mNo">Cancelar</button><button class="btn danger" id="mYes">Aceptar</button></div></div></div>
+<datalist id="taskSuggest"></datalist>
+<input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+
+<script src="i18n.js"></script>
+<script>
+'use strict';
+/* =========================================================
+   Foco · Pomodoro minimalista
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const noop = () => {};
+const N = window.native || { minimize:noop, close:noop, quit:noop, front:noop, alwaysOnTop:noop, closeToTray:noop, mini:noop, miniTop:noop, progress:noop, flash:noop, tooltip:noop, title:noop, notify:(t,b)=>{ try{ if(Notification.permission==='granted') new Notification(t,{body:b}); }catch{} }, loginItem:noop, shortcut:noop, version:async()=>'web', onCmd:noop };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('foco.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem('foco.' + k, JSON.stringify(v)); } catch {} }
+};
+
+const DEF = {
+  work:25, short:5, long:15, longEvery:4,
+  autoBreak:true, autoWork:false, onPlanEnd:'continuar', strict:false, minCount:5, goal:8,
+  sound:'campana', volume:.6, alarmRepeat:2, tick:false, ambient:'ninguno', ambientVol:.35, ambientBreaks:false,
+  notify:true, flash:true, bringFront:false,
+  theme:'oscuro', accent:'#e85d4a', brk:'#5aa786', clockFont:'ligera', clockSize:'m',
+  showRing:true, showTask:true, showCounter:true, showDots:true, zen:false,
+  alwaysOnTop:false, closeToTray:true, startup:false, globalShortcut:true, taskbarProgress:true, titleTime:true
+};
+
+let S = Object.assign({}, DEF, store.get('settings', {}));
+let plan = store.get('plan', []);
+let history = store.get('history', []);
+let templates = store.get('templates', []);
+let pauses = store.get('pauses', {});
+let R = Object.assign({ phase:'work', total:null, remaining:null, running:false, endAt:0, cycle:0, curId:null, started:false, brkMin:null, freeTask:'', planFinished:false }, store.get('runtime', {}));
+
+const saveSettings = () => store.set('settings', S);
+const savePlan = () => store.set('plan', plan);
+const saveHistory = () => store.set('history', history);
+const saveRuntime = () => store.set('runtime', R);
+
+/* ---------- helpers ---------- */
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const fmt = sec => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60; return (h ? h + ':' + String(m).padStart(2,'0') : String(m).padStart(2,'0')) + ':' + String(s).padStart(2,'0'); };
+const fmtMin = m => { m = Math.round(m); if (m < 60) return m + ' min'; const h = Math.floor(m/60), r = m%60; return h + ' h' + (r ? ' ' + r + ' min' : ''); };
+const hhmm = ts => new Date(ts).toLocaleTimeString(LANG, { hour:'2-digit', minute:'2-digit' });
+
+const pending = () => plan.filter(p => !p.done);
+function currentItem(){
+  return plan.find(p => !p.done && p.id === R.curId) || plan.find(p => !p.done) || null;
+}
+function nextItem(){ return plan.find(p => !p.done) || null; }
+function workMinutes(item){ return (item && item.work) || S.work; }
+function phaseMinutes(){
+  if (R.phase === 'work') return workMinutes(currentItem());
+  return R.brkMin || (R.phase === 'long' ? S.long : S.short);
+}
+function taskLabel(item){ return item ? (item.task || '') : (R.freeTask || ''); }
+
+function setPhase(p, brkMin){
+  R.phase = p; R.brkMin = brkMin || null;
+  R.total = Math.round(phaseMinutes() * 60);
+  R.remaining = R.total; R.running = false; R.started = false; R.endAt = 0;
+  if (p === 'work') { const it = currentItem(); R.curId = it ? it.id : null; }
+}
+// recompute duration when idle and untouched (after changing settings/plan)
+function refreshIdle(){
+  if (R.running || R.started) return;
+  if (R.phase === 'work') { const it = currentItem(); R.curId = it ? it.id : null; }
+  R.total = Math.round(phaseMinutes() * 60); R.remaining = R.total;
+}
+
+/* ---------- audio ---------- */
+let ac = null, masterGain = null, amb = null;
+function ctx(){
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); masterGain = ac.createGain(); masterGain.connect(ac.destination); }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone(freq, start, dur, type = 'sine', vol = 1, attack = .005){
+  const c = ctx(), t0 = c.currentTime + start;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq;
+  const v = Math.max(.0002, vol * S.volume);
+  g.gain.setValueAtTime(.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + attack);
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g).connect(masterGain); o.start(t0); o.stop(t0 + dur + .05);
+}
+const SOUNDS = {
+  campana: t => { [[1,.5,2.4],[2.76,.18,1.4],[5.4,.08,.8],[1.5,.1,1.8]].forEach(([m,v,d]) => tone(660*m, t, d, 'sine', v)); },
+  cuenco:  t => { tone(196, t, 4.2, 'sine', .45, .05); tone(196*2.01, t, 3.2, 'sine', .18, .05); tone(196*2.98, t, 2.2, 'sine', .08, .05); },
+  suave:   t => { [523.25, 659.25, 783.99].forEach((f,i) => tone(f, t + i*.17, 1.2, 'sine', .32, .02)); },
+  madera:  t => { [0, .16, .32].forEach(d => { tone(1250, t+d, .09, 'triangle', .5); tone(620, t+d, .06, 'sine', .3); }); },
+  digital: t => { for (let i = 0; i < 4; i++) tone(1046.5, t + i*.13, .07, 'square', .1); }
+};
+const SOUND_LEN = { campana:2.4, cuenco:3.6, suave:1.6, madera:.9, digital:.9 };
+function alarm(){
+  if (S.sound === 'ninguno' || !SOUNDS[S.sound]) return;
+  try { for (let i = 0; i < S.alarmRepeat; i++) SOUNDS[S.sound](i * (SOUND_LEN[S.sound] * .8)); } catch {}
+}
+function tickSound(){ try { tone(2200, 0, .025, 'triangle', .06); } catch {} }
+
+function noiseBuffer(kind){
+  const c = ctx(), len = c.sampleRate * 6, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+  let last = 0, b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random()*2 - 1;
+    if (kind === 'blanco') d[i] = w * .25;
+    else if (kind === 'marron') { last = (last + .02*w) / 1.02; d[i] = last * 3.2; }
+    else { b0=.99886*b0+w*.0555179; b1=.99332*b1+w*.0750759; b2=.969*b2+w*.153852; b3=.8665*b3+w*.3104856; b4=.55*b4+w*.5329522; b5=-.7616*b5-w*.016898; d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.09; b6=w*.115926; }
+  }
+  // crossfade loop edges to avoid clicks
+  const f = Math.floor(c.sampleRate * .3);
+  for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i]*k + d[len - f + i]*(1-k); }
+  return b;
+}
+function stopAmbient(){
+  if (!amb) return;
+  const a = amb; amb = null;
+  try { a.g.gain.setTargetAtTime(0, ac.currentTime, .3); setTimeout(() => { try { a.src.stop(); } catch {} }, 1500); } catch {}
+}
+function updateAmbient(){
+  const want = S.ambient !== 'ninguno' && R.running && (R.phase === 'work' || S.ambientBreaks);
+  if (!want) return stopAmbient();
+  const c = ctx();
+  if (!amb || amb.kind !== S.ambient) {
+    stopAmbient();
+    const src = c.createBufferSource(); src.buffer = noiseBuffer(S.ambient); src.loop = true;
+    const g = c.createGain(); g.gain.value = 0;
+    src.connect(g).connect(c.destination); src.start();
+    amb = { src, g, kind:S.ambient };
+  }
+  amb.g.gain.setTargetAtTime(S.ambientVol * .6, c.currentTime, .4);
+}
+
+/* ---------- timer core ---------- */
+let lastSec = null;
+function start(){
+  if (R.planFinished && S.onPlanEnd === 'detener') R.planFinished = false;
+  if (R.phase === 'work' && !R.started) { const it = currentItem(); R.curId = it ? it.id : null; R.total = Math.round(workMinutes(it) * 60); R.remaining = R.total; }
+  R.running = true; R.started = true;
+  R.endAt = Date.now() + R.remaining * 1000;
+  ctx(); updateAmbient(); saveRuntime(); render();
+}
+function pause(){
+  if (S.strict && R.phase === 'work') return toast(T('Modo estricto: no se puede pausar el enfoque'));
+  if (!R.running) return;
+  R.remaining = Math.max(1, Math.ceil((R.endAt - Date.now()) / 1000));
+  R.running = false;
+  if (R.phase === 'work') { const k = dayKey(Date.now()); pauses[k] = (pauses[k] || 0) + 1; store.set('pauses', pauses); }
+  updateAmbient(); saveRuntime(); render();
+}
+function toggle(){ R.running ? pause() : start(); }
+function reset(){
+  if (S.strict && R.phase === 'work' && R.running) return toast(T('Modo estricto: no se puede reiniciar el enfoque'));
+  R.running = false; R.started = false;
+  R.total = Math.round(phaseMinutes() * 60); R.remaining = R.total;
+  updateAmbient(); saveRuntime(); render();
+}
+function skip(){
+  if (S.strict && R.phase === 'work') return toast(T('Modo estricto: no se puede saltar el enfoque'));
+  finishPhase(true);
+}
+
+function finishPhase(manual){
+  const wasRunning = R.running;
+  if (R.running) R.remaining = Math.max(0, Math.ceil((R.endAt - Date.now()) / 1000));
+  if (R.phase === 'work') {
+    const item = plan.find(p => p.id === R.curId && !p.done) || null;
+    const elapsed = manual ? (R.total - R.remaining) : R.total;
+    const counts = !manual || elapsed >= S.minCount * 60;
+    if (counts) {
+      history.push({ ts:Date.now(), task: taskLabel(item), min: Math.round(elapsed / 6) / 10 });
+      saveHistory();
+      if (item) { item.done = true; item.doneAt = Date.now(); savePlan(); }
+      R.cycle++;
+    } else if (manual && elapsed > 0) {
+      toast(T('Pomodoro no contabilizado (menos de ') + S.minCount + ' min)');
+    }
+    const planDone = !!item && counts && plan.length > 0 && plan.every(p => p.done);
+    let type = item && item.brk ? item.brk : 'auto';
+    if (type === 'auto') type = (R.cycle > 0 && R.cycle % S.longEvery === 0) ? 'long' : 'short';
+    const nxt = nextItem();
+    if (type === 'none') {
+      setPhase('work');
+      if (!manual || counts) signal(T('Pomodoro completado'), nxt ? T('Siguiente: ') + (nxt.task || T('sin título')) : T('Sigue así'));
+      if (planDone) onPlanDone();
+      if ((S.autoWork || wasRunning) && !(planDone && S.onPlanEnd === 'detener')) start();
+    } else {
+      setPhase(type, item && item.brkMin);
+      if (!manual || counts) signal(counts ? T('Pomodoro completado') : T('Enfoque terminado'), (type === 'long' ? T('Descanso largo') : T('Descanso corto')) + ' · ' + phaseMinutes() + ' min' + (nxt ? T(' · Siguiente: ') + (nxt.task || T('sin título')) : ''));
+      if (planDone) onPlanDone();
+      if (S.autoBreak && !manual) start();
+      else if (manual && wasRunning && S.autoBreak) start();
+    }
+  } else {
+    setPhase('work');
+    const it = currentItem();
+    const stopHere = R.planFinished && S.onPlanEnd === 'detener';
+    if (!manual) signal(T('Descanso terminado'), stopHere ? T('Plan completado. ¡Buen trabajo!') : (it ? T('Ahora: ') + (it.task || T('sin título')) : T('Hora de enfocarse')));
+    if (stopHere) { R.planFinished = false; }
+    else if (S.autoWork) start();
+  }
+  updateAmbient(); saveRuntime(); render(); if (drawerOpen) renderPane();
+}
+function onPlanDone(){
+  R.planFinished = true;
+  toast(T('Plan completado ✓'));
+}
+function signal(title, body){
+  alarm();
+  if (S.notify) N.notify(title, body);
+  if (S.flash) N.flash();
+  if (S.bringFront) N.front();
+}
+
+function loop(){
+  if (R.running) {
+    const rem = (R.endAt - Date.now()) / 1000;
+    if (rem <= 0) { R.remaining = 0; finishPhase(false); }
+    else {
+      const sec = Math.ceil(rem);
+      if (sec !== R.remaining) {
+        R.remaining = sec;
+        if (S.tick && R.phase === 'work') tickSound();
+        renderTime();
+      }
+    }
+  }
+  // day rollover
+  const dk = dayKey(Date.now());
+  if (dk !== loop.day) { loop.day = dk; renderDots(); }
+}
+
+/* ---------- rendering (main) ---------- */
+const CIRC = 2 * Math.PI * 97;
+$('#ringFg').style.strokeDasharray = CIRC;
+let editingTask = false;
+
+function phaseName(){
+  if (R.phase === 'work') return T('Enfoque') + (S.showCounter ? ' · ' + ((R.cycle % S.longEvery) + 1) + '/' + S.longEvery : '');
+  return R.phase === 'long' ? T('Descanso largo') : T('Descanso corto');
+}
+function renderTime(){
+  const t = fmt(R.remaining);
+  $('#time').textContent = t; $('#mTime').textContent = t;
+  const prog = R.total ? 1 - R.remaining / R.total : 0;
+  $('#ringFg').style.strokeDashoffset = CIRC * (1 - prog);
+  $('#mBar').style.width = (prog * 100) + '%';
+  const task = R.phase === 'work' ? taskLabel(currentItem()) : '';
+  const label = (R.phase === 'work' ? T('Enfoque') : T('Descanso'));
+  if (S.titleTime) N.title(R.started ? t + ' · ' + label + (task ? ' · ' + task : '') : 'Foco');
+  else N.title('Foco');
+  N.tooltip('Foco · ' + t + ' · ' + label + (task ? '\n' + task : ''));
+  if (S.taskbarProgress && R.started) N.progress(Math.max(.01, prog), R.running ? 'normal' : 'paused');
+  else N.progress(-1);
+}
+function render(){
+  const b = document.body;
+  b.classList.toggle('running', R.running);
+  b.classList.toggle('paused', !R.running && R.started);
+  ['work','short','long'].forEach(p => b.classList.toggle('phase-' + p, R.phase === p));
+  $('#phase').textContent = phaseName();
+  $('#bMain').textContent = R.running ? T('Pausar') : (R.started ? T('Reanudar') : T('Iniciar'));
+  const strictLock = S.strict && R.phase === 'work' && R.running;
+  $('#bReset').classList.toggle('disabled', strictLock);
+  $('#bSkip').classList.toggle('disabled', strictLock);
+  if (strictLock) $('#bMain').textContent = T('Enfocado');
+  // task line
+  if (!editingTask) {
+    const el = $('#task'); el.classList.remove('empty','next');
+    if (R.phase === 'work') {
+      const it = currentItem(), t = taskLabel(it);
+      el.textContent = t || T('Sin tarea · clic para escribir');
+      if (!t) el.classList.add('empty');
+      el.title = it && it.note ? it.note : T('Clic para editar');
+    } else {
+      const nx = nextItem();
+      if (nx) { el.textContent = nx.task || T('sin título'); el.classList.add('next'); }
+      else { el.textContent = R.planFinished ? T('Plan completado ✓') : T('Respira. Estira. Bebe agua.'); el.classList.add('empty'); }
+      el.title = '';
+    }
+  }
+  const mt = R.phase === 'work' ? (taskLabel(currentItem()) || T('Enfoque')) : (R.phase === 'long' ? T('Descanso largo') : T('Descanso corto'));
+  $('#mTask').textContent = mt;
+  $('#mPlayIco').innerHTML = R.running ? '<path d="M3.5 2v8M8.5 2v8" stroke="currentColor" stroke-width="1.6"/>' : '<path d="M3 2l7 4-7 4z" fill="currentColor"/>';
+  renderTime(); renderDots(); zenWake();
+}
+function todayHistory(){ const k = dayKey(Date.now()); return history.filter(h => dayKey(h.ts) === k); }
+function renderDots(){
+  const n = todayHistory().length, g = S.goal;
+  let h = '';
+  for (let i = 0; i < Math.max(n, g); i++) h += '<i class="' + (i < n ? (i < g ? 'on' : 'extra') : '') + '"></i>';
+  $('#dots').innerHTML = h;
+  $('#dots').title = n + ' / ' + g + T(' pomodoros hoy');
+}
+
+/* ---------- inline task edit on main ---------- */
+$('#task').addEventListener('click', () => {
+  if (R.phase !== 'work') { openDrawer('plan'); return; }
+  const it = currentItem();
+  editingTask = true;
+  const inp = $('#taskEdit');
+  inp.value = taskLabel(it);
+  $('#task').style.display = 'none'; inp.style.display = 'block'; inp.focus(); inp.select();
+});
+function commitTaskEdit(save){
+  if (!editingTask) return;
+  const inp = $('#taskEdit'), v = inp.value.trim();
+  if (save) {
+    const it = currentItem();
+    if (it) { it.task = v; savePlan(); }
+    else { R.freeTask = v; saveRuntime(); }
+  }
+  editingTask = false; inp.style.display = 'none'; $('#task').style.display = '';
+  render(); if (drawerOpen) renderPane();
+}
+$('#taskEdit').addEventListener('keydown', e => { if (e.key === 'Enter') commitTaskEdit(true); if (e.key === 'Escape') { e.stopPropagation(); commitTaskEdit(false); } });
+$('#taskEdit').addEventListener('blur', () => commitTaskEdit(true));
+
+/* ---------- zen ---------- */
+let zenTimer = null;
+function zenWake(){
+  document.body.classList.remove('zen-hide');
+  clearTimeout(zenTimer);
+  if (S.zen && R.running && !drawerOpen) zenTimer = setTimeout(() => { if (S.zen && R.running && !drawerOpen) document.body.classList.add('zen-hide'); }, 2500);
+}
+document.addEventListener('mousemove', () => { if (document.body.classList.contains('zen-hide') || S.zen) zenWake(); });
+
+/* ---------- toast / confirm ---------- */
+let toastT = null;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+function confirmBox(text, yes = T('Aceptar')){
+  return new Promise(res => {
+    $('#mText').textContent = text; $('#mYes').textContent = yes; $('#modal').classList.add('on');
+    const done = v => { $('#modal').classList.remove('on'); $('#mYes').onclick = $('#mNo').onclick = null; res(v); };
+    $('#mYes').onclick = () => done(true); $('#mNo').onclick = () => done(false);
+  });
+}
+
+/* ---------- drawer ---------- */
+let drawerOpen = false, tab = 'plan';
+function openDrawer(t){
+  if (t) tab = t;
+  drawerOpen = true; document.body.classList.add('drawer');
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + tab));
+  renderPane(); zenWake();
+}
+function closeDrawer(){ drawerOpen = false; document.body.classList.remove('drawer'); zenWake(); }
+function renderPane(){ if (tab === 'plan') renderPlan(); else if (tab === 'stats') renderStats(); else renderSettings(); }
+$$('.nav button').forEach(b => b.addEventListener('click', () => openDrawer(b.dataset.open)));
+$$('.tab').forEach(b => b.addEventListener('click', () => openDrawer(b.dataset.tab)));
+$('#dClose').addEventListener('click', closeDrawer);
+
+/* ========== PLAN ========== */
+let openItem = null, dragId = null, addQty = 1;
+function planETA(){
+  // simulate remaining sequence of pomodoros and breaks
+  let sec = 0, cyc = R.cycle;
+  const items = pending();
+  if (!items.length) return null;
+  items.forEach((it, i) => {
+    if (i === 0 && R.phase === 'work' && R.started && it.id === R.curId) sec += R.remaining;
+    else sec += workMinutes(it) * 60;
+    if (i === 0 && R.phase !== 'work') sec += R.remaining;
+    cyc++;
+    if (i < items.length - 1) {
+      let t = it.brk || 'auto';
+      if (t === 'auto') t = cyc % S.longEvery === 0 ? 'long' : 'short';
+      if (t !== 'none') sec += (it.brkMin || (t === 'long' ? S.long : S.short)) * 60;
+    }
+  });
+  return sec;
+}
+function suggestions(){
+  const set = new Set();
+  plan.forEach(p => p.task && set.add(p.task));
+  history.slice(-200).forEach(h => h.task && set.add(h.task));
+  $('#taskSuggest').innerHTML = Array.from(set).slice(-60).map(t => '<option value="' + esc(t) + '">').join('');
+}
+const BRK_LABEL = { auto:T('Auto'), short:T('Corto'), long:T('Largo'), none:T('Ninguno') };
+function renderPlan(){
+  const P = $('#pane-plan');
+  const pend = pending(), focusMin = pend.reduce((a, p) => a + workMinutes(p), 0), eta = planETA();
+  const cur = R.phase === 'work' ? currentItem() : null;
+  let h = T('<div class="addrow"><input class="t" id="addTask" list="taskSuggest" spellcheck="false" placeholder="Nueva tarea…  (p. ej. Informe x3)">')
+    + T('<div class="stepper" title="Número de pomodoros"><button data-q="-1">−</button><input id="addQty" value="') + addQty + '"><span class="u">×</span><button data-q="1">+</button></div>'
+    + T('<button class="go" id="addGo" title="Añadir (Enter)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.4"/></svg></button></div>');
+  h += '<div class="summary"><span>' + pend.length + T(' pendiente') + ' · ' + fmtMin(focusMin) + T(' de enfoque</span><span>') + (eta ? T('Fin aprox. ') + hhmm(Date.now() + eta * 1000) : '') + '</span></div>';
+  if (!plan.length) {
+    h += T('<div class="empty-plan">Aún no hay plan.<br>Añade tareas y asígnalas a cada pomodoro.<br><span class="small">Cada fila es un pomodoro: puedes cambiar su duración,<br>el descanso que le sigue y añadir notas.</span></div>');
+  } else {
+    h += '<ul id="planList">';
+    plan.forEach((p, i) => {
+      const custom = !!p.work;
+      h += '<li class="item' + (p.done ? ' done' : '') + (cur && cur.id === p.id ? ' current' : '') + (openItem === p.id ? ' open' : '') + '" data-id="' + p.id + '">'
+        + T('<div class="line"><span class="handle" draggable="true" title="Arrastrar"><svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor"><circle cx="2" cy="2" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="2" cy="10" r="1"/><circle cx="6" cy="10" r="1"/></svg></span>')
+        + T('<button class="check" data-act="check" title="Marcar como hecho"></button>')
+        + '<span class="idx">' + (i + 1) + '</span>'
+        + '<input class="tin" data-f="task" list="taskSuggest" spellcheck="false" value="' + esc(p.task) + T('" placeholder="Sin título">')
+        + (p.note ? '<span class="chip" title="' + esc(p.note) + '">✎</span>' : '')
+        + '<span class="chip' + (custom ? ' custom' : '') + T('" title="Duración del enfoque">') + workMinutes(p) + '′</span>'
+        + T('<button class="more" data-act="open" title="Opciones"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 3.5l3 3 3-3"/></svg></button></div>')
+        + '<div class="detail">'
+        + T('<textarea data-f="note" spellcheck="false" placeholder="Notas, subtareas, enlaces…">') + esc(p.note || '') + '</textarea>'
+        + T('<div class="row"><span class="lbl">Duración del enfoque</span><div class="stepper"><button data-step="work" data-d="-5">−</button><input data-f="work" value="') + (p.work || '') + '" placeholder="' + S.work + T('"><span class="u">min</span><button data-step="work" data-d="5">+</button></div></div>')
+        + T('<div class="row"><span class="lbl">Descanso después</span><div class="seg">') + Object.keys(BRK_LABEL).map(k => '<button data-brk="' + k + '" class="' + ((p.brk || 'auto') === k ? 'on' : '') + '">' + BRK_LABEL[k] + '</button>').join('') + '</div></div>'
+        + ((p.brk || 'auto') !== 'none' ? T('<div class="row"><span class="lbl">Duración del descanso<small>Vacío = según ajustes</small></span><div class="stepper"><button data-step="brkMin" data-d="-1">−</button><input data-f="brkMin" value="') + (p.brkMin || '') + T('" placeholder="auto"><span class="u">min</span><button data-step="brkMin" data-d="1">+</button></div></div>') : '')
+        + T('<div class="btns"><button class="btn" data-act="startHere">▶ Empezar ahora</button><button class="btn" data-act="dup">Duplicar</button><button class="btn" data-act="up">↑</button><button class="btn" data-act="down">↓</button><button class="btn danger" data-act="del">Eliminar</button></div>')
+        + '</div></li>';
+    });
+    h += '</ul>';
+  }
+  h += '<div class="planfoot">';
+  if (plan.length) h += T('<div class="btns"><button class="btn" data-pact="clearDone">Quitar completados</button><button class="btn" data-pact="uncheck">Desmarcar todo</button><button class="btn danger" data-pact="clear">Vaciar plan</button></div>');
+  h += T('<h3>Plantillas</h3>');
+  h += T('<div class="tplrow"><input id="tplName" spellcheck="false" placeholder="Nombre de la plantilla"><button class="btn" data-pact="saveTpl">Guardar plan actual</button></div>');
+  templates.forEach((t, i) => {
+    h += '<div class="tpl"><span class="n">' + esc(t.name) + ' <span class="muted small">· ' + t.items.length + T(' pomodoros</span></span><button class="a" data-tpl="load" data-i="') + i + T('">Añadir</button><button class="a" data-tpl="replace" data-i="') + i + T('">Reemplazar</button><button class="a" data-tpl="del" data-i="') + i + '">×</button></div>';
+  });
+  if (!templates.length) h += T('<div class="muted small" style="padding:6px 0">Guarda tu jornada tipo para reutilizarla cuando quieras.</div>');
+  h += '</div>';
+  P.innerHTML = h;
+  suggestions();
+}
+function addTasks(){
+  const inp = $('#addTask'); if (!inp) return;
+  let text = inp.value.trim(), q = clamp(parseInt($('#addQty').value) || 1, 1, 24);
+  const m = text.match(/^(.*?)\s*[x×*]\s*(\d{1,2})$/i);
+  if (m && m[1]) { text = m[1].trim(); q = clamp(parseInt(m[2]), 1, 24); }
+  for (let i = 0; i < q; i++) plan.push({ id:uid(), task:text, note:'', work:null, brk:'auto', brkMin:null, done:false });
+  savePlan(); addQty = 1; refreshIdle(); render(); renderPlan();
+  setTimeout(() => { const a = $('#addTask'); a && a.focus(); }, 0);
+}
+const findIdx = id => plan.findIndex(p => p.id === id);
+function planChanged(full = true){ savePlan(); refreshIdle(); render(); if (full) renderPlan(); }
+
+const PP = $('#pane-plan');
+PP.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'addGo') return addTasks();
+  if (t.dataset.q) { addQty = clamp((parseInt($('#addQty').value) || 1) + +t.dataset.q, 1, 24); $('#addQty').value = addQty; return; }
+  const li = t.closest('.item'), id = li && li.dataset.id, i = id ? findIdx(id) : -1, p = plan[i];
+  if (t.dataset.act && p) {
+    const a = t.dataset.act;
+    if (a === 'check') { p.done = !p.done; p.doneAt = p.done ? Date.now() : null; }
+    if (a === 'open') { openItem = openItem === id ? null : id; return renderPlan(); }
+    if (a === 'dup') plan.splice(i + 1, 0, Object.assign({}, p, { id:uid(), done:false, doneAt:null }));
+    if (a === 'up' && i > 0) [plan[i-1], plan[i]] = [plan[i], plan[i-1]];
+    if (a === 'down' && i < plan.length - 1) [plan[i+1], plan[i]] = [plan[i], plan[i+1]];
+    if (a === 'del') { plan.splice(i, 1); if (openItem === id) openItem = null; }
+    if (a === 'startHere') {
+      if (R.phase === 'work' && R.running && R.curId !== id) { if (!await confirmBox(T('¿Cambiar el pomodoro en curso por este?'), T('Cambiar'))) return; }
+      p.done = false;
+      plan.splice(i, 1);
+      const firstPend = plan.findIndex(x => !x.done);
+      plan.splice(firstPend < 0 ? plan.length : firstPend, 0, p);
+      R.curId = p.id; setPhase('work'); savePlan(); start(); renderPlan(); closeDrawer(); return;
+    }
+    return planChanged();
+  }
+  if (t.dataset.brk && p) { p.brk = t.dataset.brk; if (p.brk === 'none') p.brkMin = null; return planChanged(); }
+  if (t.dataset.step && p) {
+    const f = t.dataset.step, base = p[f] || (f === 'work' ? S.work : (p.brk === 'long' ? S.long : S.short));
+    let v = clamp(base + +t.dataset.d, 1, f === 'work' ? 240 : 120);
+    if (f === 'work' && v === S.work) v = null;
+    p[f] = v; return planChanged();
+  }
+  const pa = t.dataset.pact;
+  if (pa === 'clearDone') { plan = plan.filter(x => !x.done); planChanged(); }
+  if (pa === 'uncheck') { plan.forEach(x => { x.done = false; x.doneAt = null; }); R.planFinished = false; planChanged(); }
+  if (pa === 'clear' && await confirmBox(T('¿Vaciar todo el plan?'), T('Vaciar'))) { plan = []; openItem = null; planChanged(); }
+  if (pa === 'saveTpl') {
+    const name = $('#tplName').value.trim() || (T('Plantilla ') + (templates.length + 1));
+    if (!plan.length) return toast(T('El plan está vacío'));
+    templates.push({ name, items: plan.map(x => ({ task:x.task, note:x.note || '', work:x.work, brk:x.brk, brkMin:x.brkMin })) });
+    store.set('templates', templates); toast(T('Plantilla guardada')); renderPlan();
+  }
+  const tp = t.dataset.tpl;
+  if (tp) {
+    const tpl = templates[+t.dataset.i]; if (!tpl) return;
+    if (tp === 'del') { if (await confirmBox(T('¿Eliminar la plantilla «') + tpl.name + T('»?'), T('Eliminar'))) { templates.splice(+t.dataset.i, 1); store.set('templates', templates); renderPlan(); } return; }
+    const items = tpl.items.map(x => Object.assign({ id:uid(), done:false }, x));
+    if (tp === 'replace') { if (plan.length && !await confirmBox(T('¿Reemplazar el plan actual?'), T('Reemplazar'))) return; plan = items; R.planFinished = false; }
+    else plan = plan.concat(items);
+    planChanged(); toast(T('Plantilla cargada'));
+  }
+});
+PP.addEventListener('keydown', e => {
+  if (e.target.id === 'addTask' && e.key === 'Enter') { e.preventDefault(); addTasks(); }
+  if (e.target.classList.contains('tin') && e.key === 'Enter') e.target.blur();
+});
+PP.addEventListener('input', e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const li = e.target.closest('.item'); const p = li && plan[findIdx(li.dataset.id)]; if (!p) return;
+  if (f === 'task' || f === 'note') { p[f] = e.target.value; savePlan(); render(); }
+});
+PP.addEventListener('change', e => {
+  const f = e.target.dataset.f;
+  if (e.target.id === 'addQty') { addQty = clamp(parseInt(e.target.value) || 1, 1, 24); e.target.value = addQty; return; }
+  if (f === 'work' || f === 'brkMin') {
+    const li = e.target.closest('.item'); const p = li && plan[findIdx(li.dataset.id)]; if (!p) return;
+    const v = parseInt(e.target.value);
+    p[f] = v > 0 ? clamp(v, 1, f === 'work' ? 240 : 120) : null;
+    planChanged();
+  }
+  if (f === 'task' || f === 'note') { suggestions(); if (f === 'note') renderPlan(); }
+});
+// drag & drop
+PP.addEventListener('dragstart', e => {
+  const h = e.target.closest && e.target.closest('.handle'); if (!h) return;
+  const li = h.closest('.item'); dragId = li.dataset.id; li.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
+  try { e.dataTransfer.setDragImage(li, 20, 20); } catch {}
+});
+PP.addEventListener('dragover', e => {
+  if (!dragId) return;
+  const li = e.target.closest('.item'); if (!li) return;
+  e.preventDefault();
+  $$('.item').forEach(x => x.classList.remove('drop-before','drop-after'));
+  if (li.dataset.id === dragId) return;
+  const r = li.getBoundingClientRect();
+  li.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+});
+PP.addEventListener('drop', e => {
+  if (!dragId) return;
+  const li = e.target.closest('.item'); e.preventDefault();
+  if (li && li.dataset.id !== dragId) {
+    const before = li.classList.contains('drop-before');
+    const from = findIdx(dragId); const [m] = plan.splice(from, 1);
+    let to = findIdx(li.dataset.id); if (!before) to++;
+    plan.splice(to, 0, m); planChanged();
+  }
+  dragId = null;
+});
+PP.addEventListener('dragend', () => { dragId = null; $$('.item').forEach(x => x.classList.remove('drop-before','drop-after','dragging')); });
+
+/* ========== STATS ========== */
+function renderStats(){
+  const P = $('#pane-stats');
+  const today = todayHistory(), tMin = today.reduce((a, h) => a + h.min, 0);
+  const days = {}; history.forEach(h => { const k = dayKey(h.ts); (days[k] = days[k] || { n:0, m:0 }); days[k].n++; days[k].m += h.min; });
+  // streak
+  let streak = 0; const d = new Date(); d.setHours(12,0,0,0);
+  if (!days[dayKey(d)]) d.setDate(d.getDate() - 1);
+  while (days[dayKey(d)]) { streak++; d.setDate(d.getDate() - 1); }
+  const totalMin = history.reduce((a, h) => a + h.min, 0);
+  const pz = pauses[dayKey(Date.now())] || 0;
+  let h = '<div class="cards">'
+    + '<div class="card"><div class="v">' + today.length + '<span class="muted" style="font-size:14px"> / ' + S.goal + T('</span></div><div class="k">Hoy</div></div>')
+    + '<div class="card"><div class="v">' + fmtMin(tMin) + T('</div><div class="k">Enfoque hoy</div></div>')
+    + '<div class="card"><div class="v">' + streak + T('<span class="muted" style="font-size:14px"> día') + T('</span></div><div class="k">Racha</div></div>')
+    + '<div class="card"><div class="v">' + pz + T('</div><div class="k">Pausas hoy</div></div>')
+    + '</div>';
+  // last 7 days
+  const arr = []; const dd = new Date(); dd.setHours(12,0,0,0); dd.setDate(dd.getDate() - 6);
+  for (let i = 0; i < 7; i++) { const k = dayKey(dd); arr.push({ k, l: dd.toLocaleDateString(LANG, { weekday:'short' }).replace('.', '').slice(0,2), n:(days[k] || {}).n || 0, m:(days[k] || {}).m || 0 }); dd.setDate(dd.getDate() + 1); }
+  const max = Math.max(S.goal, ...arr.map(a => a.n));
+  const weekN = arr.reduce((a, x) => a + x.n, 0), weekM = arr.reduce((a, x) => a + x.m, 0);
+  h += T('<h3>Últimos 7 días <span style="letter-spacing:0;text-transform:none;font-weight:400">· ') + weekN + ' pomodoros · ' + fmtMin(weekM) + '</span></h3><div class="bars">';
+  arr.forEach((a, i) => { h += '<div class="bar' + (i === 6 ? ' today' : '') + '" title="' + a.n + ' pomodoros · ' + fmtMin(a.m) + '"><span class="c">' + (a.n || '') + '</span><div class="b" style="height:' + (a.n / max * 78) + '%"></div><span class="d">' + a.l + '</span></div>'; });
+  h += '</div>';
+  // per task today
+  const byTask = {}; today.forEach(x => { const k = x.task || T('Sin tarea'); (byTask[k] = byTask[k] || { n:0, m:0 }); byTask[k].n++; byTask[k].m += x.min; });
+  const tasks = Object.entries(byTask).sort((a, b) => b[1].m - a[1].m);
+  h += T('<h3>Hoy por tarea</h3>');
+  if (!tasks.length) h += T('<div class="muted small" style="padding:6px 0">Todavía no has completado ningún pomodoro hoy.</div>');
+  tasks.forEach(([k, v]) => { h += '<div class="tl"><span class="n">' + esc(k) + '</span><span class="m">' + v.n + ' · ' + fmtMin(v.m) + '</span></div>'; });
+  // history
+  h += T('<h3>Historial</h3>');
+  const last = history.map((x, i) => [x, i]).slice(-40).reverse();
+  if (!last.length) h += T('<div class="muted small" style="padding:6px 0">Sin registros.</div>');
+  last.forEach(([x, i]) => {
+    const dt = new Date(x.ts), isToday = dayKey(x.ts) === dayKey(Date.now());
+    h += '<div class="tl"><span class="m" style="width:84px">' + (isToday ? T('Hoy') : dt.toLocaleDateString(LANG, { day:'numeric', month:'short' })) + ' ' + hhmm(x.ts) + '</span><span class="n">' + esc(x.task || T('Sin tarea')) + '</span><span class="m">' + Math.round(x.min) + '′</span><button class="del" data-del="' + i + T('" title="Eliminar registro">×</button></div>');
+  });
+  h += T('<div class="muted small" style="margin-top:14px">Total histórico: ') + history.length + ' pomodoros · ' + fmtMin(totalMin) + '</div>';
+  P.innerHTML = h;
+}
+$('#pane-stats').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  history.splice(+b.dataset.del, 1); saveHistory(); renderStats(); renderDots();
+});
+
+/* ========== SETTINGS ========== */
+const COLORS = ['#e85d4a', '#e8a14a', '#5aa786', '#4a8be8', '#9b6ae8', '#d9d9d9'];
+const SCHEMA = [
+  [T('Tiempos'), [
+    { k:'work', t:'num', l:T('Enfoque'), u:'min', min:1, max:240 },
+    { k:'short', t:'num', l:T('Descanso corto'), u:'min', min:1, max:60 },
+    { k:'long', t:'num', l:T('Descanso largo'), u:'min', min:1, max:120 },
+    { k:'longEvery', t:'num', l:T('Descanso largo cada'), u:T('pomodoros'), min:2, max:12 },
+    { t:'presets' }
+  ]],
+  [T('Flujo'), [
+    { k:'autoBreak', t:'bool', l:T('Iniciar descansos automáticamente') },
+    { k:'autoWork', t:'bool', l:T('Iniciar pomodoros automáticamente'), d:T('Al terminar un descanso empieza el siguiente') },
+    { k:'onPlanEnd', t:'seg', l:T('Al completar el plan'), o:[['continuar',T('Seguir')],['detener',T('Detener')]] },
+    { k:'strict', t:'bool', l:T('Modo estricto'), d:T('Impide pausar, reiniciar o saltar durante el enfoque') },
+    { k:'minCount', t:'num', l:T('Mínimo para contar un pomodoro terminado antes'), u:'min', min:0, max:120 },
+    { k:'goal', t:'num', l:T('Objetivo diario'), u:T('pomodoros'), min:1, max:40 }
+  ]],
+  [T('Sonido'), [
+    { k:'sound', t:'select', l:T('Alarma'), o:[['campana',T('Campana')],['cuenco',T('Cuenco tibetano')],['suave',T('Acorde suave')],['madera',T('Madera')],['digital',T('Digital')],['ninguno',T('Sin sonido')]] },
+    { k:'volume', t:'range', l:T('Volumen'), min:0, max:1, step:.05 },
+    { k:'alarmRepeat', t:'num', l:T('Repeticiones'), u:T('veces'), min:1, max:5 },
+    { t:'action', l:T('Escuchar alarma'), a:'test', b:T('Probar') },
+    { k:'tick', t:'bool', l:T('Tic-tac durante el enfoque') },
+    { k:'ambient', t:'select', l:T('Ruido ambiente'), d:T('Suena mientras el temporizador corre'), o:[['ninguno',T('Ninguno')],['marron',T('Marrón (grave)')],['rosa',T('Rosa (lluvia)')],['blanco',T('Blanco')]] },
+    { k:'ambientVol', t:'range', l:T('Volumen ambiente'), min:0, max:1, step:.05 },
+    { k:'ambientBreaks', t:'bool', l:T('Ambiente también en descansos') }
+  ]],
+  [T('Avisos'), [
+    { k:'notify', t:'bool', l:T('Notificaciones de escritorio') },
+    { k:'flash', t:'bool', l:T('Parpadear en la barra de tareas') },
+    { k:'bringFront', t:'bool', l:T('Traer la ventana al frente al terminar') }
+  ]],
+  [T('Apariencia'), [
+    { k:'theme', t:'seg', l:T('Tema'), o:[['auto',T('Sistema')],['claro',T('Claro')],['oscuro',T('Oscuro')],['negro',T('Negro')]] },
+    { k:'accent', t:'color', l:T('Color de enfoque') },
+    { k:'brk', t:'color', l:T('Color de descanso') },
+    { k:'clockFont', t:'seg', l:T('Tipografía del reloj'), o:[['ligera',T('Ligera')],['mono',T('Mono')],['serif',T('Serif')]] },
+    { k:'clockSize', t:'seg', l:T('Tamaño del reloj'), o:[['s',T('S')],['m',T('M')],['l',T('L')]] },
+    { k:'showRing', t:'bool', l:T('Anillo de progreso') },
+    { k:'showTask', t:'bool', l:T('Mostrar la tarea actual') },
+    { k:'showCounter', t:'bool', l:T('Mostrar ciclo (2/4)') },
+    { k:'showDots', t:'bool', l:T('Puntos del objetivo diario') },
+    { k:'zen', t:'bool', l:T('Modo zen'), d:T('Oculta todo menos el reloj mientras corre; aparece al mover el ratón') }
+  ]],
+  [T('Ventana'), [
+    { k:'alwaysOnTop', t:'bool', l:T('Siempre visible encima') },
+    { k:'closeToTray', t:'bool', l:T('Cerrar a la bandeja del sistema'), d:T('La X oculta la ventana; sal desde el icono de la bandeja') },
+    { k:'startup', t:'bool', l:T('Abrir al iniciar Windows') },
+    { k:'globalShortcut', t:'bool', l:T('Atajo global Ctrl + Alt + P'), d:T('Inicia o pausa desde cualquier aplicación') },
+    { k:'taskbarProgress', t:'bool', l:T('Progreso en la barra de tareas') },
+    { k:'titleTime', t:'bool', l:T('Tiempo restante en el título de la ventana') }
+  ]],
+  [T('Atajos'), [{ t:'keys' }]],
+  [T('Datos'), [{ t:'data' }]]
+];
+const PRESETS = [[T('Clásico'), 25, 5, 15, 4], [T('Extendido'), 50, 10, 30, 3], [T('Corto'), 15, 3, 10, 4], [T('Ultradiano'), 90, 20, 30, 2]];
+
+function renderSettings(){
+  let h = '<div class="row"><label class="lbl" for="language">' + T('Idioma') + '</label><select class="sel" id="language" aria-label="' + T('Idioma') + '">' + [['es','Español'],['en','English'],['fr','Français'],['pt','Português'],['de','Deutsch']].map(([code,name]) => '<option value="' + code + '"' + (LANG === code ? ' selected' : '') + '>' + name + '</option>').join('') + '</select></div>';
+  SCHEMA.forEach(([sec, items]) => {
+    h += '<h3>' + sec + '</h3>';
+    items.forEach(it => {
+      const v = S[it.k];
+      const lbl = '<span class="lbl">' + (it.l || '') + (it.d ? '<small>' + it.d + '</small>' : '') + '</span>';
+      if (it.t === 'num') h += '<div class="row">' + lbl + '<div class="stepper"><button data-num="' + it.k + '" data-d="-1">−</button><input data-k="' + it.k + '" data-num-in value="' + v + '"><span class="u">' + (it.u || '') + '</span><button data-num="' + it.k + '" data-d="1">+</button></div></div>';
+      if (it.t === 'bool') h += '<div class="row" data-bool="' + it.k + '" style="cursor:pointer">' + lbl + '<span class="switch' + (v ? ' on' : '') + '"></span></div>';
+      if (it.t === 'seg') h += '<div class="row">' + lbl + '<div class="seg">' + it.o.map(([val, l]) => '<button data-seg="' + it.k + '" data-v="' + val + '" class="' + (v === val ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
+      if (it.t === 'select') h += '<div class="row">' + lbl + '<select class="sel" data-k="' + it.k + '">' + it.o.map(([val, l]) => '<option value="' + val + '"' + (v === val ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
+      if (it.t === 'range') h += '<div class="row">' + lbl + '<input type="range" data-k="' + it.k + '" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" value="' + v + '"></div>';
+      if (it.t === 'action') h += '<div class="row">' + lbl + '<button class="btn" data-action="' + it.a + '">' + it.b + '</button></div>';
+      if (it.t === 'color') h += '<div class="row">' + lbl + '<div class="swatches">' + COLORS.map(c => '<button class="sw' + (v.toLowerCase() === c ? ' on' : '') + '" data-color="' + it.k + '" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '<label class="sw custom' + (!COLORS.includes(v.toLowerCase()) ? ' on' : '') + T('" title="Personalizado"><input type="color" data-k="') + it.k + '" value="' + v + '"></label></div></div>';
+      if (it.t === 'presets') h += T('<div class="row"><span class="lbl">Preajustes</span><div class="seg">') + PRESETS.map((p, i) => '<button data-preset="' + i + '" class="' + (S.work === p[1] && S.short === p[2] && S.long === p[3] && S.longEvery === p[4] ? 'on' : '') + '" title="' + p[1] + ' / ' + p[2] + ' / ' + p[3] + '">' + p[0] + '</button>').join('') + '</div></div>';
+      if (it.t === 'keys') h += T('<div class="keys"><kbd>Espacio</kbd><span>Iniciar / pausar</span><kbd>R</kbd><span>Reiniciar fase</span><kbd>N</kbd><span>Terminar fase</span><kbd>T</kbd><span>Plan</span><kbd>E</kbd><span>Estadísticas</span><kbd>,</kbd><span>Ajustes</span><kbd>M</kbd><span>Modo mini</span><kbd>Z</kbd><span>Activar / desactivar modo zen</span><kbd>Esc</kbd><span>Cerrar panel</span><kbd>Ctrl Alt P</kbd><span>Iniciar / pausar (global)</span></div>');
+      if (it.t === 'data') h += T('<div class="row"><span class="lbl">Copia de seguridad<small>Ajustes, plan, plantillas e historial</small></span><div class="btns"><button class="btn" data-action="export">Exportar</button><button class="btn" data-action="import">Importar</button></div></div>')
+        + T('<div class="row"><span class="lbl">Restablecer</span><div class="btns"><button class="btn danger" data-action="clearStats">Borrar historial</button><button class="btn danger" data-action="resetSettings">Ajustes por defecto</button></div></div>')
+        + T('<div class="row" style="border:none"><span class="lbl muted small" id="ver">Foco</span><button class="btn" data-action="quit">Salir de la app</button></div>');
+    });
+  });
+  const P = $('#pane-settings'), st = P.scrollTop;
+  P.innerHTML = h; P.scrollTop = st;
+  N.version().then(v => { const e = $('#ver'); if (e) e.textContent = T('Foco · versión ') + v; });
+}
+function setOpt(k, v){
+  const prev = S[k]; S[k] = v; saveSettings();
+  applySettings(k, prev);
+}
+const PS = $('#pane-settings');
+PS.addEventListener('click', async e => {
+  const row = e.target.closest('[data-bool]');
+  if (row) { setOpt(row.dataset.bool, !S[row.dataset.bool]); return renderSettings(); }
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.num) {
+    const k = b.dataset.num, it = SCHEMA.flatMap(s => s[1]).find(x => x.k === k);
+    setOpt(k, clamp(S[k] + +b.dataset.d, it.min, it.max)); return renderSettings();
+  }
+  if (b.dataset.seg) { setOpt(b.dataset.seg, b.dataset.v); return renderSettings(); }
+  if (b.dataset.color) { setOpt(b.dataset.color, b.dataset.v); return renderSettings(); }
+  if (b.dataset.preset) { const p = PRESETS[+b.dataset.preset]; S.work = p[1]; S.short = p[2]; S.long = p[3]; S.longEvery = p[4]; saveSettings(); applySettings('work'); toast(T('Preajuste «') + p[0] + T('» aplicado')); return renderSettings(); }
+  const a = b.dataset.action;
+  if (a === 'test') alarm();
+  if (a === 'export') exportData();
+  if (a === 'import') $('#fileIn').click();
+  if (a === 'clearStats' && await confirmBox(T('¿Borrar todo el historial de pomodoros?'), T('Borrar'))) { history = []; pauses = {}; saveHistory(); store.set('pauses', pauses); renderDots(); toast(T('Historial borrado')); }
+  if (a === 'resetSettings' && await confirmBox(T('¿Restablecer todos los ajustes?'), T('Restablecer'))) { S = Object.assign({}, DEF); saveSettings(); applySettings('*'); renderSettings(); toast(T('Ajustes restablecidos')); }
+  if (a === 'quit') N.quit();
+});
+PS.addEventListener('change', e => {
+  if (e.target.id === 'language') { if (R.running) sessionStorage.setItem('foco.resumeLanguage', '1'); store.set('language', e.target.value); saveRuntime(); location.reload(); return; }
+  const k = e.target.dataset.k; if (!k) return;
+  if (e.target.hasAttribute('data-num-in')) {
+    const it = SCHEMA.flatMap(s => s[1]).find(x => x.k === k);
+    const v = parseInt(e.target.value); setOpt(k, isNaN(v) ? S[k] : clamp(v, it.min, it.max)); return renderSettings();
+  }
+  if (e.target.tagName === 'SELECT') { setOpt(k, e.target.value); if (k === 'sound') alarm(); return; }
+  if (e.target.type === 'color') { setOpt(k, e.target.value); return renderSettings(); }
+  if (e.target.type === 'range') { setOpt(k, parseFloat(e.target.value)); if (k === 'volume') alarm(); }
+});
+PS.addEventListener('input', e => {
+  if (e.target.type === 'range') { S[e.target.dataset.k] = parseFloat(e.target.value); saveSettings(); if (e.target.dataset.k === 'ambientVol') updateAmbient(); }
+  if (e.target.type === 'color') { S[e.target.dataset.k] = e.target.value; applyLook(); }
+});
+
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+mq.addEventListener && mq.addEventListener('change', () => applyLook());
+function applyLook(){
+  const b = document.body;
+  const theme = S.theme === 'auto' ? (mq.matches ? 'oscuro' : 'claro') : S.theme;
+  b.classList.toggle('light', theme === 'claro');
+  b.classList.toggle('black', theme === 'negro');
+  b.style.setProperty('--accent', S.accent);
+  b.style.setProperty('--brk', S.brk);
+  ['s','m','l'].forEach(s => b.classList.toggle('size-' + s, S.clockSize === s));
+  b.classList.toggle('font-mono', S.clockFont === 'mono');
+  b.classList.toggle('font-serif', S.clockFont === 'serif');
+  b.classList.toggle('ring', S.showRing);
+  b.classList.toggle('no-task', !S.showTask);
+  b.classList.toggle('no-dots', !S.showDots);
+  b.classList.toggle('zen', S.zen);
+}
+function applySettings(k, prev){
+  applyLook();
+  if (k === '*' || k === 'alwaysOnTop' || k === undefined) N.alwaysOnTop(S.alwaysOnTop);
+  N.closeToTray(S.closeToTray);
+  if (k === '*' || k === 'globalShortcut' || k === undefined) N.shortcut(S.globalShortcut ? 'Control+Alt+P' : null);
+  if (k === 'startup' || k === '*') N.loginItem(S.startup);
+  if (['ambient', 'ambientBreaks', 'ambientVol', '*'].includes(k)) updateAmbient();
+  refreshIdle(); render();
+}
+
+/* ---------- import / export ---------- */
+function exportData(){
+  const data = { app:'foco', version:1, exported:new Date().toISOString(), settings:S, plan, templates, history, pauses };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'foco-backup-' + dayKey(Date.now()) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('#fileIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== 'foco') throw 0;
+    if (!await confirmBox(T('Se reemplazarán los datos actuales por los de la copia. ¿Continuar?'), T('Importar'))) return;
+    S = Object.assign({}, DEF, d.settings || {}); plan = d.plan || []; templates = d.templates || []; history = d.history || []; pauses = d.pauses || {};
+    saveSettings(); savePlan(); store.set('templates', templates); saveHistory(); store.set('pauses', pauses);
+    applySettings('*'); renderPane(); toast(T('Datos importados'));
+  } catch { toast(T('Archivo no válido')); }
+});
+
+/* ---------- mini mode ---------- */
+let mini = false;
+function setMini(v){ mini = v; document.body.classList.toggle('mini', v); N.mini(v); if (!v) N.alwaysOnTop(S.alwaysOnTop); }
+$('#wMini').addEventListener('click', () => setMini(true));
+$('#mExpand').addEventListener('click', () => setMini(false));
+$('#mPlay').addEventListener('click', toggle);
+$('#time').addEventListener('dblclick', () => setMini(true));
+$('#mini').addEventListener('dblclick', e => { if (!e.target.closest('button')) setMini(false); });
+
+/* ---------- wiring ---------- */
+$('#bMain').addEventListener('click', toggle);
+$('#bReset').addEventListener('click', reset);
+$('#bSkip').addEventListener('click', skip);
+$('#wMin').addEventListener('click', () => N.minimize());
+$('#wClose').addEventListener('click', () => N.close());
+N.onCmd(c => { if (c === 'toggle') toggle(); if (c === 'skip') skip(); if (c === 'reset') reset(); });
+
+document.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if ($('#modal').classList.contains('on')) { if (e.key === 'Escape') $('#mNo').click(); if (e.key === 'Enter') $('#mYes').click(); return; }
+  if (e.key === 'Escape') { if (typing) { e.target.blur(); return; } if (drawerOpen) closeDrawer(); else if (mini) setMini(false); return; }
+  if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); toggle(); }
+  else if (k === 'r') reset();
+  else if (k === 'n') skip();
+  else if (k === 't' || k === 'p') drawerOpen && tab === 'plan' ? closeDrawer() : openDrawer('plan');
+  else if (k === 'e') drawerOpen && tab === 'stats' ? closeDrawer() : openDrawer('stats');
+  else if (k === ',' || k === 'a') drawerOpen && tab === 'settings' ? closeDrawer() : openDrawer('settings');
+  else if (k === 'm') setMini(!mini);
+  else if (k === 'z') { setOpt('zen', !S.zen); toast(T('Modo zen ') + (S.zen ? T('activado') : T('desactivado'))); if (drawerOpen && tab === 'settings') renderSettings(); }
+});
+// keep buttons from retaining focus (so Space doesn't double-trigger)
+document.addEventListener('mouseup', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+
+/* ---------- boot ---------- */
+(function boot(){
+  if (!['work','short','long'].includes(R.phase)) R.phase = 'work';
+  if (R.running) {
+    // app was closed while running: resume paused with what was left
+    const left = Math.ceil((R.endAt - Date.now()) / 1000);
+    R.running = false;
+    if (left > 0) R.remaining = left; else { setPhase(R.phase); }
+  }
+  if (R.total == null || R.remaining == null) setPhase(R.phase, R.brkMin);
+  if (!R.started) refreshIdle();
+  applySettings('*');
+  N.closeToTray(S.closeToTray);
+  if (S.startup) N.loginItem(true);
+  loop.day = dayKey(Date.now());
+  setInterval(loop, 250);
+  render();
+  if (sessionStorage.getItem('foco.resumeLanguage') === '1') { sessionStorage.removeItem('foco.resumeLanguage'); start(); }
+  N.language && N.language(LANG);
+  window.addEventListener('beforeunload', saveRuntime);
+})();
+</script>
+</body>
+</html>
