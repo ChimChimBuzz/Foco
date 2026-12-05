@@ -28,7 +28,7 @@ Para crear un ejecutable portable de Windows x64:
 npm run dist
 ```
 
-Se generará `dist/Foco-Pomodoro-1.1.0.exe`. El ejecutable no está firmado digitalmente; Windows SmartScreen puede mostrar una advertencia. Solo ejecútalo si confías en el origen y has comprobado el archivo. El `.exe` 1.0.0 anterior **no incluye** las mejoras de esta versión.
+Se generará `dist/Foco-Pomodoro-1.1.0.exe`. El ejecutable no está firmado digitalmente; Windows SmartScreen puede mostrar una advertencia. 
 
 ## Datos
 
@@ -41,9 +41,7 @@ La aplicación almacena plan, ajustes, plantillas e historial localmente en el p
 - `assets/`: iconos de la aplicación.
 - `docs/`: landing estática para GitHub Pages, con sus imágenes y estilos.
 - `package.json`, `package-lock.json`, `afterPack.js`: dependencias y compilación.
-- `PUBLICAR-EN-GITHUB.md`: guía paso a paso para crear el repositorio **Foco**, publicar la landing y distribuir el ejecutable mediante GitHub Releases.
 
-No subas `node_modules/`, `dist/`, contraseñas ni archivos `.env` al repositorio. El ejecutable actualizado se distribuye preferiblemente en **Releases**, no dentro del código fuente.
 
 ## Licencia
 
