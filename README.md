@@ -9,9 +9,6 @@ Foco es un temporizador Pomodoro minimalista de escritorio para Windows, constru
 - Estadísticas, historial y objetivo diario.
 - Modo mini, modo zen, temas, sonidos y ruido ambiente.
 - Copia de seguridad e importación de datos desde Ajustes.
-- Interfaz en español, inglés, francés, portugués y alemán. El idioma se elige en **Ajustes → Idioma** y queda guardado. Si no hay preferencia guardada se utiliza el idioma del sistema si es compatible; en caso contrario, español.
-
-Las traducciones se han preparado con ayuda automática y conviene que las revise una persona nativa antes de una publicación definitiva. Los nombres de tareas y las notas no se traducen.
 
 ## Requisitos y ejecución
 
